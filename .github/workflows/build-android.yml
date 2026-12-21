@@ -100,6 +100,9 @@ jobs:
           fetch-depth: 0
           submodules: false
 
+      - name: Apply my cheats
+        run: python3 apply_cheats.py
+
       - name: Checkout DXVK fork submodule
         run: |
           set -euo pipefail
