@@ -13,18 +13,21 @@ BODY = GAME + "Source/GameLogic/Object/Body/ActiveBody.cpp"
 
 # The new cheat's number
 edit("Core/GameEngine/Include/GameLogic/GXSinglePlayerCheat.h", "\tCOUNT\n",
-     "\tTOGGLE_GOD_MODE,\n\tCOUNT\n")
+     "\tTOGGLE_GOD_MODE,\n\tTOGGLE_ONE_HIT,\n\tCOUNT\n")
 
 # Remember on/off for each player, off at the start of a game
 edit(PLAYER, "\tvoid toggleInstantBuild()",
-     "\tBool m_gxGodMode = FALSE;\n\tvoid toggleInstantBuild()")
+     "\tBool m_gxGodMode = FALSE;\n\tBool m_gxOneHit = FALSE;\n\tvoid toggleInstantBuild()")
 edit(GAME + "Source/Common/RTS/Player.cpp", "\tm_DEMO_instantBuild = FALSE;\n",
-     "\tm_DEMO_instantBuild = FALSE;\n\tm_gxGodMode = FALSE;\n")
+     "\tm_DEMO_instantBuild = FALSE;\n\tm_gxGodMode = FALSE;\n\tm_gxOneHit = FALSE;\n")
 
 edit("Core/GameEngine/Source/GameLogic/System/GameLogicDispatch.cpp",
      "\t\t\t\tcase GXSinglePlayerCheat::REVEAL_MAP:\n",
      "\t\t\t\tcase GXSinglePlayerCheat::TOGGLE_GOD_MODE:\n"
      "\t\t\t\t\tmsgPlayer->m_gxGodMode = !msgPlayer->m_gxGodMode;\n"
+     "\t\t\t\t\tbreak;\n"
+     "\t\t\t\tcase GXSinglePlayerCheat::TOGGLE_ONE_HIT:\n"
+     "\t\t\t\t\tmsgPlayer->m_gxOneHit = !msgPlayer->m_gxOneHit;\n"
      "\t\t\t\t\tbreak;\n"
      "\t\t\t\tcase GXSinglePlayerCheat::REVEAL_MAP:\n")
 
@@ -36,22 +39,37 @@ edit(BODY, "\tif( obj->isEffectivelyDead() )\n\t\treturn;\n\n\tObject *damager",
      "\t\t\t&& damageInfo->in.m_damageType != DAMAGE_UNRESISTABLE )\n\t\treturn;\n\n"
      "\tObject *damager")
 
-# The button, showing ON or OFF
+# One-hit kill: any real hit from your side on an enemy takes all its health
+SANITY = "\t// sanity check the damage value -- can't apply negative damage\n"
+edit(BODY, SANITY,
+     "\tif( !alreadyHandled && amount > 0.0f && damager && damageInfo->in.m_damageType != DAMAGE_UNRESISTABLE )\n"
+     "\t{\n\t\tPlayer *gxAttacker = damager->getControllingPlayer();\n"
+     "\t\tif( gxAttacker && gxAttacker->m_gxOneHit && damager->getRelationship( obj ) == ENEMIES )\n"
+     "\t\t\tamount = m_maxHealth;\n\t}\n\n" + SANITY)
+
+# The buttons, showing ON or OFF
 edit(MENU, "\tBool instantBuildShown()",
-     "\tInt s_godToggles = 0;\n\tUnsignedInt s_godFrame = 0;\n\n"
-     "\tvoid setGodLabel()\n\t{\n"
+     "\tInt s_gxToggles[GXSinglePlayerCheat::COUNT] = {};\n"
+     "\tUnsignedInt s_gxFrame[GXSinglePlayerCheat::COUNT] = {};\n\n"
+     "\tvoid setGxLabel(Int cheat)\n\t{\n"
      "\t\tPlayer *player = ThePlayerList ? ThePlayerList->getLocalPlayer() : nullptr;\n"
-     "\t\tBool on = player && player->m_gxGodMode;\n"
-     "\t\tif (TheGameLogic && TheGameLogic->getFrame() == s_godFrame && (s_godToggles & 1))\n"
+     "\t\tBool god = cheat == GXSinglePlayerCheat::TOGGLE_GOD_MODE;\n"
+     "\t\tBool on = player && (god ? player->m_gxGodMode : player->m_gxOneHit);\n"
+     "\t\tif (TheGameLogic && TheGameLogic->getFrame() == s_gxFrame[cheat] && (s_gxToggles[cheat] & 1))\n"
      "\t\t\ton = !on;\n"
-     "\t\tif (GameWindow *button = s_buttons[GXSinglePlayerCheat::TOGGLE_GOD_MODE])\n"
-     '\t\t\tGadgetButtonSetText(button, UnicodeString(on ? L"God mode: ON" : L"God mode: OFF"));\n'
+     "\t\tif (s_buttons[cheat])\n"
+     "\t\t\tGadgetButtonSetText(s_buttons[cheat], UnicodeString(god\n"
+     '\t\t\t\t? (on ? L"God mode: ON" : L"God mode: OFF")\n'
+     '\t\t\t\t: (on ? L"One-hit kill: ON" : L"One-hit kill: OFF")));\n'
      "\t}\n\n\tBool instantBuildShown()")
 edit(MENU, "\t\tconst wchar_t *said = cheat ==",
-     "\t\tif (cheat == GXSinglePlayerCheat::TOGGLE_GOD_MODE)\n\t\t{\n"
-     "\t\t\tif (TheGameLogic->getFrame() != s_godFrame)\n\t\t\t{\n"
-     "\t\t\t\ts_godFrame = TheGameLogic->getFrame();\n\t\t\t\ts_godToggles = 0;\n\t\t\t}\n"
-     "\t\t\t++s_godToggles;\n\t\t\tsetGodLabel();\n\t\t\treturn;\n\t\t}\n"
+     "\t\tif (cheat == GXSinglePlayerCheat::TOGGLE_GOD_MODE || cheat == GXSinglePlayerCheat::TOGGLE_ONE_HIT)\n\t\t{\n"
+     "\t\t\tInt index = static_cast<Int>(cheat);\n"
+     "\t\t\tif (TheGameLogic->getFrame() != s_gxFrame[index])\n\t\t\t{\n"
+     "\t\t\t\ts_gxFrame[index] = TheGameLogic->getFrame();\n\t\t\t\ts_gxToggles[index] = 0;\n\t\t\t}\n"
+     "\t\t\t++s_gxToggles[index];\n\t\t\tsetGxLabel(index);\n\t\t\treturn;\n\t\t}\n"
      "\t\tconst wchar_t *said = cheat ==")
-edit(MENU, "\tsetInstantLabel();\n\n\ts_hiddenOptions", "\tsetInstantLabel();\n\tsetGodLabel();\n\n\ts_hiddenOptions")
+edit(MENU, "\tsetInstantLabel();\n\n\ts_hiddenOptions",
+     "\tsetInstantLabel();\n\tsetGxLabel(GXSinglePlayerCheat::TOGGLE_GOD_MODE);\n"
+     "\tsetGxLabel(GXSinglePlayerCheat::TOGGLE_ONE_HIT);\n\n\ts_hiddenOptions")
 print("Cheats applied")
