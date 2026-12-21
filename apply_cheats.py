@@ -72,4 +72,30 @@ edit(MENU, "\t\tconst wchar_t *said = cheat ==",
 edit(MENU, "\tsetInstantLabel();\n\n\ts_hiddenOptions",
      "\tsetInstantLabel();\n\tsetGxLabel(GXSinglePlayerCheat::TOGGLE_GOD_MODE);\n"
      "\tsetGxLabel(GXSinglePlayerCheat::TOGGLE_ONE_HIT);\n\n\ts_hiddenOptions")
+# Max veterancy: promotes only your selected units that can gain experience
+LOGIC = "Core/GameEngine/Source/GameLogic/System/GameLogicDispatch.cpp"
+edit("Core/GameEngine/Include/GameLogic/GXSinglePlayerCheat.h", "\tCOUNT\n",
+     "\tMAX_VETERANCY,\n\tCOUNT\n")
+edit(LOGIC, "\t\t\t\tcase GXSinglePlayerCheat::REVEAL_MAP:\n",
+     "\t\t\t\tcase GXSinglePlayerCheat::MAX_VETERANCY:\n"
+     "\t\t\t\t\tif (currentlySelectedGroup)\n\t\t\t\t\t{\n"
+     "\t\t\t\t\t\tconst VecObjectID &ids = currentlySelectedGroup->getAllIDs();\n"
+     "\t\t\t\t\t\tfor (size_t i = 0; i < ids.size(); ++i)\n\t\t\t\t\t\t{\n"
+     "\t\t\t\t\t\t\tObject *unit = TheGameLogic->findObjectByID(ids[i]);\n"
+     "\t\t\t\t\t\t\tif (unit && unit->getControllingPlayer() == msgPlayer && unit->getExperienceTracker()\n"
+     "\t\t\t\t\t\t\t\t\t&& unit->getExperienceTracker()->isTrainable())\n"
+     "\t\t\t\t\t\t\t\tunit->getExperienceTracker()->setVeterancyLevel(LEVEL_HEROIC);\n"
+     "\t\t\t\t\t\t}\n\t\t\t\t\t}\n\t\t\t\t\tbreak;\n"
+     "\t\t\t\tcase GXSinglePlayerCheat::REVEAL_MAP:\n")
+text = open(LOGIC, encoding="utf-8").read()
+if '"GameLogic/ExperienceTracker.h"' not in text:
+    edit(LOGIC, '#include "GameLogic/GXSinglePlayerCheat.h"\n',
+         '#include "GameLogic/GXSinglePlayerCheat.h"\n#include "GameLogic/ExperienceTracker.h"\n')
+edit(MENU, "\t\tconst wchar_t *said = cheat ==",
+     "\t\tif (cheat == GXSinglePlayerCheat::MAX_VETERANCY)\n\t\t\treturn;\n"
+     "\t\tconst wchar_t *said = cheat ==")
+edit(MENU, "\n\n\ts_hiddenOptions",
+     "\n\tif (s_buttons[GXSinglePlayerCheat::MAX_VETERANCY])\n"
+     '\t\tGadgetButtonSetText(s_buttons[GXSinglePlayerCheat::MAX_VETERANCY], UnicodeString(L"Max veterancy (selected)"));\n'
+     "\n\ts_hiddenOptions")
 print("Cheats applied")
