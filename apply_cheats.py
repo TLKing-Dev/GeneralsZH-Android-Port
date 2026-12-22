@@ -13,13 +13,13 @@ BODY = GAME + "Source/GameLogic/Object/Body/ActiveBody.cpp"
 
 # The new cheat's number
 edit("Core/GameEngine/Include/GameLogic/GXSinglePlayerCheat.h", "\tCOUNT\n",
-     "\tTOGGLE_GOD_MODE,\n\tTOGGLE_ONE_HIT,\n\tCOUNT\n")
+     "\tTOGGLE_GOD_MODE,\n\tTOGGLE_ONE_HIT,\n\tTOGGLE_NO_COOLDOWN,\n\tCOUNT\n")
 
 # Remember on/off for each player, off at the start of a game
 edit(PLAYER, "\tvoid toggleInstantBuild()",
-     "\tBool m_gxGodMode = FALSE;\n\tBool m_gxOneHit = FALSE;\n\tvoid toggleInstantBuild()")
+     "\tBool m_gxGodMode = FALSE;\n\tBool m_gxOneHit = FALSE;\n\tBool m_gxNoCooldown = FALSE;\n\tvoid toggleInstantBuild()")
 edit(GAME + "Source/Common/RTS/Player.cpp", "\tm_DEMO_instantBuild = FALSE;\n",
-     "\tm_DEMO_instantBuild = FALSE;\n\tm_gxGodMode = FALSE;\n\tm_gxOneHit = FALSE;\n")
+     "\tm_DEMO_instantBuild = FALSE;\n\tm_gxGodMode = FALSE;\n\tm_gxOneHit = FALSE;\n\tm_gxNoCooldown = FALSE;\n")
 
 edit("Core/GameEngine/Source/GameLogic/System/GameLogicDispatch.cpp",
      "\t\t\t\tcase GXSinglePlayerCheat::REVEAL_MAP:\n",
@@ -28,6 +28,9 @@ edit("Core/GameEngine/Source/GameLogic/System/GameLogicDispatch.cpp",
      "\t\t\t\t\tbreak;\n"
      "\t\t\t\tcase GXSinglePlayerCheat::TOGGLE_ONE_HIT:\n"
      "\t\t\t\t\tmsgPlayer->m_gxOneHit = !msgPlayer->m_gxOneHit;\n"
+     "\t\t\t\t\tbreak;\n"
+     "\t\t\t\tcase GXSinglePlayerCheat::TOGGLE_NO_COOLDOWN:\n"
+     "\t\t\t\t\tmsgPlayer->m_gxNoCooldown = !msgPlayer->m_gxNoCooldown;\n"
      "\t\t\t\t\tbreak;\n"
      "\t\t\t\tcase GXSinglePlayerCheat::REVEAL_MAP:\n")
 
@@ -54,16 +57,18 @@ edit(MENU, "\tBool instantBuildShown()",
      "\tvoid setGxLabel(Int cheat)\n\t{\n"
      "\t\tPlayer *player = ThePlayerList ? ThePlayerList->getLocalPlayer() : nullptr;\n"
      "\t\tBool god = cheat == GXSinglePlayerCheat::TOGGLE_GOD_MODE;\n"
-     "\t\tBool on = player && (god ? player->m_gxGodMode : player->m_gxOneHit);\n"
+     "\t\tBool hit = cheat == GXSinglePlayerCheat::TOGGLE_ONE_HIT;\n"
+     "\t\tBool on = player && (god ? player->m_gxGodMode : hit ? player->m_gxOneHit : player->m_gxNoCooldown);\n"
      "\t\tif (TheGameLogic && TheGameLogic->getFrame() == s_gxFrame[cheat] && (s_gxToggles[cheat] & 1))\n"
      "\t\t\ton = !on;\n"
      "\t\tif (s_buttons[cheat])\n"
      "\t\t\tGadgetButtonSetText(s_buttons[cheat], UnicodeString(god\n"
      '\t\t\t\t? (on ? L"God mode: ON" : L"God mode: OFF")\n'
-     '\t\t\t\t: (on ? L"One-hit kill: ON" : L"One-hit kill: OFF")));\n'
+     '\t\t\t\t: hit ? (on ? L"One-hit kill: ON" : L"One-hit kill: OFF")\n'
+     '\t\t\t\t: (on ? L"No cooldowns: ON" : L"No cooldowns: OFF")));\n'
      "\t}\n\n\tBool instantBuildShown()")
 edit(MENU, "\t\tconst wchar_t *said = cheat ==",
-     "\t\tif (cheat == GXSinglePlayerCheat::TOGGLE_GOD_MODE || cheat == GXSinglePlayerCheat::TOGGLE_ONE_HIT)\n\t\t{\n"
+     "\t\tif (cheat == GXSinglePlayerCheat::TOGGLE_GOD_MODE || cheat == GXSinglePlayerCheat::TOGGLE_ONE_HIT\n\t\t\t\t|| cheat == GXSinglePlayerCheat::TOGGLE_NO_COOLDOWN)\n\t\t{\n"
      "\t\t\tInt index = static_cast<Int>(cheat);\n"
      "\t\t\tif (TheGameLogic->getFrame() != s_gxFrame[index])\n\t\t\t{\n"
      "\t\t\t\ts_gxFrame[index] = TheGameLogic->getFrame();\n\t\t\t\ts_gxToggles[index] = 0;\n\t\t\t}\n"
@@ -71,7 +76,8 @@ edit(MENU, "\t\tconst wchar_t *said = cheat ==",
      "\t\tconst wchar_t *said = cheat ==")
 edit(MENU, "\tsetInstantLabel();\n\n\ts_hiddenOptions",
      "\tsetInstantLabel();\n\tsetGxLabel(GXSinglePlayerCheat::TOGGLE_GOD_MODE);\n"
-     "\tsetGxLabel(GXSinglePlayerCheat::TOGGLE_ONE_HIT);\n\n\ts_hiddenOptions")
+     "\tsetGxLabel(GXSinglePlayerCheat::TOGGLE_ONE_HIT);\n"
+     "\tsetGxLabel(GXSinglePlayerCheat::TOGGLE_NO_COOLDOWN);\n\n\ts_hiddenOptions")
 # Max veterancy: promotes only your selected units that can gain experience
 LOGIC = "Core/GameEngine/Source/GameLogic/System/GameLogicDispatch.cpp"
 edit("Core/GameEngine/Include/GameLogic/GXSinglePlayerCheat.h", "\tCOUNT\n",
@@ -98,4 +104,17 @@ edit(MENU, "\n\n\ts_hiddenOptions",
      "\n\tif (s_buttons[GXSinglePlayerCheat::MAX_VETERANCY])\n"
      '\t\tGadgetButtonSetText(s_buttons[GXSinglePlayerCheat::MAX_VETERANCY], UnicodeString(L"Max veterancy (selected)"));\n'
      "\n\ts_hiddenOptions")
+# No cooldowns: superweapons, general's powers and special abilities are always ready
+SPM = GAME + "Source/GameLogic/Object/SpecialPower/SpecialPowerModule.cpp"
+edit(SPM, "\tconst Object* obj = getObject();\n\tconst SpecialPowerModuleData *modData = getSpecialPowerModuleData();\n\n\tif ( obj && modData )\n\t{\n\t\tPlayer *player = getObject()->getControllingPlayer();\n\t\tif ( player )\n\t\t{\n\t\t\tif ( modData->m_specialPowerTemplate->isSharedNSync())\n\t\t\t\treturn (",
+     "\tconst Object* obj = getObject();\n\tconst SpecialPowerModuleData *modData = getSpecialPowerModuleData();\n\n"
+     "\tif ( obj && obj->getControllingPlayer() && obj->getControllingPlayer()->m_gxNoCooldown )\n\t\treturn TRUE;\n\n"
+     "\tif ( obj && modData )\n\t{\n\t\tPlayer *player = getObject()->getControllingPlayer();\n\t\tif ( player )\n\t\t{\n\t\t\tif ( modData->m_specialPowerTemplate->isSharedNSync())\n\t\t\t\treturn (")
+edit(SPM, "\tObject* obj = getObject();\n\tif (!obj)\n\t\treturn;\n\n\tPlayer* player = getObject()->getControllingPlayer();\n\tif (!player)\n\t\treturn;\n\n\t//Here, we make sure that general specials",
+     "\tObject* obj = getObject();\n\tif (!obj)\n\t\treturn;\n\n\tPlayer* player = getObject()->getControllingPlayer();\n\tif (!player)\n\t\treturn;\n\n"
+     "\tif (player->m_gxNoCooldown)\n\t{\n\t\tm_availableOnFrame = TheGameLogic->getFrame();\n\t\treturn;\n\t}\n\n"
+     "\t//Here, we make sure that general specials")
+edit(SPM, "Real SpecialPowerModule::getPercentReady() const\n{\n",
+     "Real SpecialPowerModule::getPercentReady() const\n{\n"
+     "\tif ( getObject() && getObject()->getControllingPlayer() && getObject()->getControllingPlayer()->m_gxNoCooldown )\n\t\treturn 1.0f;\n\n")
 print("Cheats applied")
