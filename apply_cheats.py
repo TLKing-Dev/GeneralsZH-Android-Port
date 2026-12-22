@@ -199,6 +199,12 @@ def run(GAME):
     edit(MENU, "\t\ts_buttons[i] = button;\n\t\ty += rowH + gap;\n", "\t\ts_buttons[i] = button;\n")
 
 
+    # Campaign missions count as single player: the "how many humans" test must not hide the menu there
+    edit("Core/GameEngine/Include/GameLogic/GXSinglePlayerCheat.h",
+         "return TheGameLogic && !TheGameLogic->isInMultiplayerGame() && humanPlayers() <= 1;",
+         "return TheGameLogic && !TheGameLogic->isInMultiplayerGame()\n"
+         "\t\t&& (TheGameLogic->getGameMode() == GAME_SINGLE_PLAYER || humanPlayers() <= 1);")
+
 run("GeneralsMD/Code/GameEngine/")
 run("Generals/Code/GameEngine/")
 print("Cheats applied")
