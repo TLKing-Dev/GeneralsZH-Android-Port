@@ -117,4 +117,57 @@ edit(SPM, "\tObject* obj = getObject();\n\tif (!obj)\n\t\treturn;\n\n\tPlayer* p
 edit(SPM, "Real SpecialPowerModule::getPercentReady() const\n{\n",
      "Real SpecialPowerModule::getPercentReady() const\n{\n"
      "\tif ( getObject() && getObject()->getControllingPlayer() && getObject()->getControllingPlayer()->m_gxNoCooldown )\n\t\treturn 1.0f;\n\n")
+# Unit speed 1x-5x: your own units only; each tap goes up one step, then back to 1x
+edit("Core/GameEngine/Include/GameLogic/GXSinglePlayerCheat.h", "\tCOUNT\n", "\tCYCLE_SPEED,\n\tCOUNT\n")
+edit(PLAYER, "\tBool m_gxNoCooldown = FALSE;\n", "\tBool m_gxNoCooldown = FALSE;\n\tInt m_gxSpeed = 1;\n")
+edit(GAME + "Source/Common/RTS/Player.cpp", "\tm_gxNoCooldown = FALSE;\n", "\tm_gxNoCooldown = FALSE;\n\tm_gxSpeed = 1;\n")
+edit(LOGIC, "\t\t\t\tcase GXSinglePlayerCheat::REVEAL_MAP:\n",
+     "\t\t\t\tcase GXSinglePlayerCheat::CYCLE_SPEED:\n"
+     "\t\t\t\t\tmsgPlayer->m_gxSpeed = msgPlayer->m_gxSpeed % 5 + 1;\n"
+     "\t\t\t\t\tbreak;\n"
+     "\t\t\t\tcase GXSinglePlayerCheat::REVEAL_MAP:\n")
+
+LOCO = GAME + "Source/GameLogic/Object/Locomotor.cpp"
+edit(GAME + "Include/GameLogic/Locomotor.h", "\tReal\t\t\t\tm_brakingFactor;\n",
+     "\tReal\t\t\t\tm_brakingFactor;\n\tReal\t\t\t\tm_gxMul = 1.0f;\n\tvoid gxApply(const Object *obj);\n")
+edit(LOCO, '#include "GameLogic/Locomotor.h"\n', '#include "GameLogic/Locomotor.h"\n#include "Common/Player.h"\n')
+edit(LOCO, "Real Locomotor::getMaxSpeedForCondition(BodyDamageType condition) const\n",
+     "void Locomotor::gxApply(const Object *obj)\n{\n"
+     "\tPlayer *owner = obj ? obj->getControllingPlayer() : nullptr;\n"
+     "\tm_gxMul = (owner && owner->getPlayerType() == PLAYER_HUMAN && owner->m_gxSpeed > 1) ? (Real)owner->m_gxSpeed : 1.0f;\n}\n\n"
+     "Real Locomotor::getMaxSpeedForCondition(BodyDamageType condition) const\n")
+edit(LOCO, "\t\tspeed = m_maxSpeed;\n\n\treturn speed;", "\t\tspeed = m_maxSpeed;\n\n\treturn speed * m_gxMul;")
+edit(LOCO, "\t\tturn *= TURN_FACTOR;\t// monster turning ability\n\n\treturn turn;",
+     "\t\tturn *= TURN_FACTOR;\t// monster turning ability\n\n\treturn turn * m_gxMul;")
+edit(LOCO, "\treturn accel;", "\treturn accel * m_gxMul;")
+edit(LOCO, "\treturn braking;", "\treturn braking * m_gxMul;")
+edit(LOCO, "\treturn lift;", "\treturn lift * m_gxMul;")
+edit(LOCO, "void Locomotor::locoUpdate_moveTowardsAngle(Object* obj, Real goalAngle)\n{\n",
+     "void Locomotor::locoUpdate_moveTowardsAngle(Object* obj, Real goalAngle)\n{\n\tgxApply(obj);\n")
+edit(LOCO, "Bool Locomotor::locoUpdate_maintainCurrentPosition(Object* obj)\n{\n",
+     "Bool Locomotor::locoUpdate_maintainCurrentPosition(Object* obj)\n{\n\tgxApply(obj);\n")
+text = open(LOCO, encoding="utf-8").read()
+head, sep, rest = text.partition("void Locomotor::locoUpdate_moveTowardsPosition(")
+brace = rest.index("{\n") + 2
+open(LOCO, "w", encoding="utf-8").write(head + sep + rest[:brace] + "\tgxApply(obj);\n" + rest[brace:])
+
+edit(MENU, "\t}\n\n\tBool instantBuildShown()",
+     "\t}\n\n\tvoid setSpeedLabel(Int pending)\n\t{\n"
+     "\t\tPlayer *player = ThePlayerList ? ThePlayerList->getLocalPlayer() : nullptr;\n"
+     "\t\tInt now = player ? player->m_gxSpeed : 1;\n"
+     "\t\tInt shown = (now - 1 + pending) % 5 + 1;\n"
+     "\t\tif (s_buttons[GXSinglePlayerCheat::CYCLE_SPEED])\n"
+     "\t\t\tGadgetButtonSetText(s_buttons[GXSinglePlayerCheat::CYCLE_SPEED],\n"
+     '\t\t\t\tUnicodeString(shown == 1 ? L"Unit speed: 1x" : shown == 2 ? L"Unit speed: 2x" : shown == 3 ? L"Unit speed: 3x"\n'
+     '\t\t\t\t\t: shown == 4 ? L"Unit speed: 4x" : L"Unit speed: 5x"));\n'
+     "\t}\n\n\tBool instantBuildShown()")
+edit(MENU, "\t\tif (cheat == GXSinglePlayerCheat::MAX_VETERANCY)\n\t\t\treturn;\n",
+     "\t\tif (cheat == GXSinglePlayerCheat::CYCLE_SPEED)\n\t\t{\n"
+     "\t\t\tInt index = static_cast<Int>(cheat);\n"
+     "\t\t\tif (TheGameLogic->getFrame() != s_gxFrame[index])\n\t\t\t{\n"
+     "\t\t\t\ts_gxFrame[index] = TheGameLogic->getFrame();\n\t\t\t\ts_gxToggles[index] = 0;\n\t\t\t}\n"
+     "\t\t\t++s_gxToggles[index];\n\t\t\tsetSpeedLabel(s_gxToggles[index]);\n\t\t\treturn;\n\t\t}\n"
+     "\t\tif (cheat == GXSinglePlayerCheat::MAX_VETERANCY)\n\t\t\treturn;\n")
+edit(MENU, "\tif (s_buttons[GXSinglePlayerCheat::MAX_VETERANCY])\n",
+     "\tsetSpeedLabel(0);\n\tif (s_buttons[GXSinglePlayerCheat::MAX_VETERANCY])\n")
 print("Cheats applied")
