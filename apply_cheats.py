@@ -170,4 +170,24 @@ edit(MENU, "\t\tif (cheat == GXSinglePlayerCheat::MAX_VETERANCY)\n\t\t\treturn;\
      "\t\tif (cheat == GXSinglePlayerCheat::MAX_VETERANCY)\n\t\t\treturn;\n")
 edit(MENU, "\tif (s_buttons[GXSinglePlayerCheat::MAX_VETERANCY])\n",
      "\tsetSpeedLabel(0);\n\tif (s_buttons[GXSinglePlayerCheat::MAX_VETERANCY])\n")
+# Two-column panel: cheats split over two columns, Close across the bottom
+edit(MENU, "\tconst Int colW = width * 300 / 800;\n\tconst Int rows = 1 + kButtons;\n\tconst Int panelH = margin * 2 + rows * rowH + (rows - 1) * gap + gap;\n\tconst Int x0 = (width - colW) / 2, y0 = (height - panelH) / 2;\n\ts_panel.lo.x = x0 - margin; s_panel.lo.y = y0;\n\ts_panel.hi.x = x0 + colW + margin; s_panel.hi.y = y0 + panelH;\n",
+     "\tconst Int colW = width * 250 / 800, colGap = gap * 2;\n"
+     "\tconst Int fullW = colW * 2 + colGap;\n"
+     "\tconst Int perCol = (GXSinglePlayerCheat::COUNT + 1) / 2;\n"
+     "\tconst Int rows = 1 + perCol + 1;\n"
+     "\tconst Int panelH = margin * 2 + rows * rowH + (rows - 1) * gap + gap;\n"
+     "\tconst Int x0 = (width - fullW) / 2, y0 = (height - panelH) / 2;\n"
+     "\ts_panel.lo.x = x0 - margin; s_panel.lo.y = y0;\n"
+     "\ts_panel.hi.x = x0 + fullW + margin; s_panel.hi.y = y0 + panelH;\n")
+edit(MENU, "x0, y, colW, rowH,\n\t\t\t&titleInst", "x0, y, fullW, rowH,\n\t\t\t&titleInst")
+edit(MENU, "\ty += rowH + gap;\n\tfor (Int i = 0; i < kButtons; ++i)\n\t{\n\t\tif (i == GXSinglePlayerCheat::COUNT)\n\t\t\ty += gap;\n",
+     "\ty += rowH + gap;\n\tconst Int yTop = y;\n\tfor (Int i = 0; i < kButtons; ++i)\n\t{\n"
+     "\t\tInt bx = x0 + (i < perCol ? 0 : colW + colGap);\n"
+     "\t\tInt by = yTop + (i < perCol ? i : i - perCol) * (rowH + gap);\n"
+     "\t\tInt bw = colW;\n"
+     "\t\tif (i == GXSinglePlayerCheat::COUNT)\n\t\t{\n"
+     "\t\t\tbx = x0;\n\t\t\tby = yTop + perCol * (rowH + gap) + gap;\n\t\t\tbw = fullW;\n\t\t}\n")
+edit(MENU, "WIN_STATUS_ENABLED, x0, y, colW, rowH,\n\t\t\t&buttonInst", "WIN_STATUS_ENABLED, bx, by, bw, rowH,\n\t\t\t&buttonInst")
+edit(MENU, "\t\ts_buttons[i] = button;\n\t\ty += rowH + gap;\n", "\t\ts_buttons[i] = button;\n")
 print("Cheats applied")
